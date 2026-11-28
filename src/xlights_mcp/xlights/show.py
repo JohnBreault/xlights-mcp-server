@@ -21,9 +21,15 @@ def model_pixel_count(m) -> int:
     """Pixel count of a <model> element (ElementTree or lxml).
 
     Checks PixelCount, then parm1 x parm2 (pre-2026 layouts), then
-    NumStrings x NodesPerString (xLights 2026+ layouts, which dropped parm1/parm2).
+    NumStrings x NodesPerString, or PolyStrings x NodesPerString for poly lines
+    (xLights 2026+ layouts, which dropped parm1/parm2).
     """
-    for a, b in ((None, "PixelCount"), ("parm1", "parm2"), ("NumStrings", "NodesPerString")):
+    for a, b in (
+        (None, "PixelCount"),
+        ("parm1", "parm2"),
+        ("NumStrings", "NodesPerString"),
+        ("PolyStrings", "NodesPerString"),
+    ):
         try:
             if a is None:
                 if m.get(b):
