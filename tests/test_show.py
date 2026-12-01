@@ -25,6 +25,12 @@ class TestModelPixelCount:
         )
         assert model_pixel_count(m) == 47
 
+    def test_xlights_2026_poly_line(self):
+        m = ET.fromstring(
+            '<model name="Roof" DisplayAs="Poly Line" PolyStrings="1" NodesPerString="332"/>'
+        )
+        assert model_pixel_count(m) == 332
+
     def test_lxml_element(self):
         m = etree.fromstring('<model name="Arch" NumStrings="4" NodesPerString="50"/>')
         assert model_pixel_count(m) == 200
