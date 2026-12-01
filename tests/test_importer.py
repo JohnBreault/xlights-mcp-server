@@ -105,6 +105,15 @@ class TestParseImportedMetadata:
         # parm1=25, parm2=40 → 1000
         assert mega_tree.pixel_count == 1000
 
+    def test_custom_model_grid_pixel_count(self, tmp_path):
+        metadata_path = tmp_path / "xlights_rgbeffects.xml"
+        metadata_path.write_text(
+            '<xlights><models><model name="Snowman" DisplayAs="Custom" '
+            'PixelCount="99" CustomModelCompressed="1,0,0;100,1,2"/>'
+            '</models></xlights>'
+        )
+        assert _parse_imported_metadata(metadata_path)[0].pixel_count == 100
+
     def test_display_as(self):
         metas = _parse_imported_metadata(FIXTURES / "minimal_rgbeffects.xml")
         mega_tree = next(m for m in metas if m.name == "Mega Tree")
