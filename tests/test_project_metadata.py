@@ -39,22 +39,21 @@ def test_modern_madmom_stays_optional_and_pinned():
     assert marker.strip() == "sys_platform != 'darwin' or platform_machine != 'x86_64'"
 
 
-def test_legacy_numpy_constraint_is_limited_to_supported_intel_macos_python():
+def test_optional_torch_features_use_secure_versions_on_supported_platforms():
     project = tomllib.loads(
         (Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
     )
 
     optional_dependencies = project["project"]["optional-dependencies"]
-    for extra in ("separation", "lyrics"):
-        numpy_dependency = next(
-            dependency
-            for dependency in optional_dependencies[extra]
-            if dependency.startswith("numpy<2;")
-        )
-        assert numpy_dependency.split(";", 1)[1].strip() == (
-            "sys_platform == 'darwin' and platform_machine == 'x86_64' "
-            "and python_version < '3.13'"
-        )
+    platform_marker = "sys_platform != 'darwin' or platform_machine != 'x86_64'"
+    assert optional_dependencies["separation"] == [
+        f"demucs>=4.1.0; {platform_marker}",
+        f"torch>=2.13.0; {platform_marker}",
+    ]
+    assert optional_dependencies["lyrics"] == [
+        f"openai-whisper>=20230918; {platform_marker}",
+        f"torch>=2.13.0; {platform_marker}",
+    ]
 
     assert (
         "numpy>=2; sys_platform == 'darwin' and platform_machine == 'x86_64' "
