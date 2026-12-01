@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
+import pytest
 from lxml import etree
 
-from xlights_mcp.xlights.show import load_model_groups, model_pixel_count
+from xlights_mcp.xlights.show import load_model_groups, load_show_models, model_pixel_count
 
 
 class TestModelPixelCount:
@@ -41,6 +42,40 @@ class TestModelPixelCount:
     def test_non_numeric_falls_through(self):
         m = ET.fromstring('<model name="X" PixelCount="" parm1="a" parm2="2" NumStrings="2" NodesPerString="3"/>')
         assert model_pixel_count(m) == 6
+
+    @pytest.mark.parametrize("parse", [ET.fromstring, etree.fromstring])
+    @pytest.mark.parametrize(
+        ("attributes", "expected"),
+        [
+            ('CustomModelCompressed="1,0,0;100,2,3;4,1000,2000,1"', 100),
+            ('PixelCount="370" CustomModelCompressed="1,0,0;373,1,1"', 373),
+            ('CustomModelCompressed="3,0,0;7,0,0;5,0,1"', 7),
+            ('CustomModelCompressed="99,0,0;2,0,0;5,0,1"', 5),
+            ('CustomModel="1,,5;3,2,|7,4,"', 7),
+            ('CustomModel="99" CustomModelCompressed="1,0,0;4,1,1"', 4),
+            ('PixelCount="42" CustomModelCompressed="bad;999,1;-5,0,0;6,-1,0"', 42),
+            ('CustomModel="1,,8" CustomModelCompressed="bad"', 8),
+            ('PixelCount="12" CustomModel=",;|"', 12),
+            ('CustomModelCompressed="bad"', 0),
+        ],
+    )
+    def test_custom_model_grid(self, parse, attributes, expected):
+        m = parse(f'<model DisplayAs="Custom" {attributes}/>')
+        assert model_pixel_count(m) == expected
+
+    def test_non_custom_grid_does_not_override_attributes(self):
+        m = ET.fromstring(
+            '<model DisplayAs="Single Line" PixelCount="12" CustomModelCompressed="99,0,0"/>'
+        )
+        assert model_pixel_count(m) == 12
+
+    def test_load_show_models_custom_grid(self, tmp_path):
+        (tmp_path / "xlights_rgbeffects.xml").write_text(
+            '<xrgb><models><model name="Snowman" DisplayAs="Custom" '
+            'PixelCount="99" CustomModelCompressed="1,0,0;100,1,2"/>'
+            '</models></xrgb>'
+        )
+        assert load_show_models(tmp_path)[0].pixel_count == 100
 
 
 class TestLoadModelGroups:

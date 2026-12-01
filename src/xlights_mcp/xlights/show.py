@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -20,10 +21,37 @@ logger = logging.getLogger(__name__)
 def model_pixel_count(m) -> int:
     """Pixel count of a <model> element (ElementTree or lxml).
 
-    Checks PixelCount, then parm1 x parm2 (pre-2026 layouts), then
-    NumStrings x NodesPerString, or PolyStrings x NodesPerString for poly lines
-    (xLights 2026+ layouts, which dropped parm1/parm2).
+    Custom model grids take precedence over the size attributes. Otherwise,
+    checks PixelCount, parm1 x parm2, NumStrings x NodesPerString, and
+    PolyStrings x NodesPerString.
     """
+    if m.get("DisplayAs") == "Custom":
+        compressed = m.get("CustomModelCompressed", "")
+        if compressed:
+            cells: dict[tuple[int, ...], int] = {}
+            for record in compressed.split(";"):
+                fields = record.split(",")
+                if len(fields) not in (3, 4):
+                    continue
+                try:
+                    node, row, col, *layer = map(int, fields)
+                except ValueError:
+                    continue
+                coords = (row, col, layer[0] if layer else 0)
+                if all(coord >= 0 for coord in coords):
+                    cells[coords] = node
+            count = max(cells.values(), default=0)
+        else:
+            count = 0
+        if count <= 0:
+            for value in re.split(r"[,;|]", m.get("CustomModel", "")):
+                try:
+                    count = max(count, int(value))
+                except ValueError:
+                    continue
+        if count > 0:
+            return count
+
     for a, b in (
         (None, "PixelCount"),
         ("parm1", "parm2"),
