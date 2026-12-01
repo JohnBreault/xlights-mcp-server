@@ -22,19 +22,19 @@ Give it an `.mp3`, and it will analyze the beats, song structure, and energy —
 - **Reads your actual show config** — knows your models, controllers, channel counts, and model types
 - **Intelligent effect selection** — picks effects based on model type (arches get chases, trees get spirals, etc.) and musical features (beats → shockwaves, choruses → high energy, verses → gentle)
 - **Theme-aware palettes** — Christmas (red/green/gold) and Halloween (orange/purple) color schemes
-- **Three generation modes:**
+- **Generation modes:**
   - **Automatic** — AI picks everything, you review in xLights
-  - **Guided** — AI shows song structure, you choose effects per section
-  - **Template** — define reusable effect recipes, AI places them on beat
+  - **Guided** — returns a song structure and model preview; does not yet create a sequence
+  - **Template** — not yet implemented
 - **Never overwrites** — existing sequences are safe; generated files get a `(generated N)` suffix
 
 ### 📦 Sequence Import & Remapping
 - **Import community sequences** — take any `.xsq` or `.zip` package from the xLights community and remap it to your show layout
 - **Intelligent model matching** — automatically maps imported models to yours by name, type, and pixel count
 - **Zip package support** — extracts audio, video, shader, and image assets; rewrites hardcoded file paths
-- **Singing model awareness** — singing face models only match to other singing models
+- **Singing model awareness** — automatic matching keeps singing and non-singing models separate
 - **Full mapping report** — see exactly what matched, how, and what was skipped
-- **Manual overrides** — correct any mapping before the remapped sequence is generated
+- **Manual overrides** — specify mappings when importing or rerun after reviewing the report
 
 ### 📡 FPP Integration
 - **Check status** of your Falcon Pi Player
@@ -237,6 +237,12 @@ Once connected, interact with the server through natural language in your AI too
 > Inspect the "Deck The Halls" sequence
 ```
 
+`list_models` reports pixel counts from custom-model node grids when available,
+preferring compressed grids over uncompressed grids. For xLights 2026 poly-line
+models, it can also use `PolyStrings` and `NodesPerString` when earlier size
+attributes are absent. The same counts are used for remapping when source
+metadata is available.
+
 ### Analyze a song
 
 ```
@@ -303,13 +309,13 @@ error dictionary from the audio MCP tools.
 ```
 > Create a sequence for ~/Music/Jingle Bell Rock.mp3
 > Create a sequence for ~/Music/Jingle Bell Rock.mp3 using red and green colors
-> Preview what a sequence would look like for this song before creating it
+> Preview the song structure and show summary before creating a sequence
 ```
 
-When generating, you'll be asked to choose a mode:
+The `create_sequence` mode defaults to `auto`:
 - **auto** — fully automatic, AI picks effects and colors
-- **guided** — see the song structure first, then choose effects per section
-- **template** — apply saved effect recipes to detected sections
+- **guided** — returns a song structure and model preview without creating a sequence
+- **template** — not yet implemented; returns an error
 
 ### Import a community sequence
 
@@ -319,12 +325,25 @@ When generating, you'll be asked to choose a mode:
 > Import this sequence but map "Arch Left" to my "Arches-1" model
 ```
 
-The importer supports both standalone `.xsq` files and `.zip` packages (which include audio, video assets, and the source show's model data). It automatically matches models from the imported sequence to your layout using:
-1. **Exact name match** → identical model names
-2. **Similar words** → shared words like "snowflake", "arch", "tree"
-3. **Model type** → same `display_as` type (e.g., both Arches)
-4. **Pixel count** → within 70% of each other
-5. **Manual overrides** → you choose specific mappings
+The importer supports standalone `.xsq` files and `.zip` packages, which may
+include audio, video assets, and the source show's model data. Matching uses
+these priorities:
+1. **Manual overrides** → specified mappings take precedence
+2. **Exact name match** → identical model names
+3. **Similar words** → shared words like "snowflake", "arch", "tree"
+4. **Model type** → same `display_as` type and compatible pixel counts
+5. **Similar prop** → shared prop words and compatible pixel counts
+6. **Pixel count** → closest compatible pixel count
+
+By default, compatible counts have a smaller-to-larger ratio of at least 70%;
+`pixel_threshold` can change this. Unknown or zero counts are not compatible.
+Automatic matching excludes imported models without effects; manual overrides
+can still map them. Some matching passes prioritize source models with more
+effects when candidates compete.
+
+Each successful `remap_sequence` call writes a new `(remapped N)` file and
+returns the mapping report. To adjust a mapping, rerun with overrides; existing
+sequences are not overwritten.
 
 ### Manage FPP (when controllers are online)
 
@@ -344,7 +363,7 @@ The importer supports both standalone `.xsq` files and `.zip` packages (which in
 |------|-------------|
 | `list_shows` | List all configured xLights show folders |
 | `switch_show` | Switch the active show folder |
-| `list_models` | List all light models with type, controller, and category info |
+| `list_models` | List all light models with type, controller, and pixel count |
 | `list_controllers` | List controllers with IPs, protocols, and channel counts |
 | `list_sequences` | List all `.xsq` sequence files in the active show |
 | `inspect_sequence` | Show song info, duration, effects, and models used in a sequence |
@@ -362,12 +381,12 @@ The importer supports both standalone `.xsq` files and `.zip` packages (which in
 | Tool | Description |
 |------|-------------|
 | `create_sequence` | Generate a `.xsq` file from an `.mp3` with effects on all models |
-| `preview_plan` | Preview the generation plan without writing a file |
+| `preview_plan` | Preview the song structure and show summary without writing a file |
 
 ### Sequence Import & Remapping
 | Tool | Description |
 |------|-------------|
-| `import_sequence` | Import a `.xsq` or `.zip` sequence package and remap models to your layout |
+| `remap_sequence` | Import a `.xsq` or `.zip` sequence package and remap models to your layout |
 
 ### FPP Integration
 | Tool | Description |
