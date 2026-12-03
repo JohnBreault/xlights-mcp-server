@@ -37,12 +37,17 @@ def _dependency_versions() -> dict[str, str | None]:
     return versions
 
 
-def cache_key(audio_path: Path, sr: int) -> str:
+def cache_key(audio_path: Path, sr: int, use_madmom: bool = False) -> str:
     with audio_path.open("rb") as source:
         digest = hashlib.file_digest(source, "sha256")
     digest.update(
         json.dumps(
-            {"version": CACHE_VERSION, "sample_rate": sr, "dependencies": _dependency_versions()},
+            {
+                "version": CACHE_VERSION,
+                "sample_rate": sr,
+                "use_madmom": use_madmom,
+                "dependencies": _dependency_versions(),
+            },
             sort_keys=True,
         ).encode()
     )

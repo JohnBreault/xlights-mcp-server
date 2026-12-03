@@ -47,6 +47,14 @@ def test_core_cache_reuses_decode_but_refreshes_stems(tmp_path, monkeypatch):
     assert len(loads) == 2
 
 
+def test_cache_key_differs_when_use_madmom_toggles(tmp_path):
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"audio")
+    without_madmom = cache.cache_key(audio, 22050, use_madmom=False)
+    with_madmom = cache.cache_key(audio, 22050, use_madmom=True)
+    assert without_madmom != with_madmom
+
+
 def test_cache_key_includes_sample_rate_backend_and_version(tmp_path, monkeypatch):
     audio = tmp_path / "a.wav"
     audio.write_bytes(b"audio")
@@ -99,3 +107,80 @@ def test_transient_hpss_failure_is_not_persisted(tmp_path, monkeypatch):
     result = analyzer.full_analysis(audio, AudioConfig(cache_dir=tmp_path / "cache"))
     assert result.beats.warnings
     assert not list((tmp_path / "cache").glob("*.json"))
+
+
+def test_full_analysis_skips_stems_when_include_stems_false(tmp_path, monkeypatch):
+    audio = tmp_path / "a.wav"
+    sf.write(audio, np.zeros(2205), 22050)
+    stem_calls = []
+    monkeypatch.setattr(beats, "_try_madmom_beats", lambda *args: None)
+    monkeypatch.setattr(
+        analyzer, "separate_stems", lambda *args: stem_calls.append(args) or StemPaths()
+    )
+
+    analyzer.full_analysis(audio, AudioConfig(cache_dir=tmp_path / "cache"), include_stems=False)
+
+    assert stem_calls == []
+
+
+def test_full_analysis_respects_enable_stems_false(tmp_path, monkeypatch):
+    audio = tmp_path / "a.wav"
+    sf.write(audio, np.zeros(2205), 22050)
+    stem_calls = []
+    monkeypatch.setattr(beats, "_try_madmom_beats", lambda *args: None)
+    monkeypatch.setattr(
+        analyzer, "separate_stems", lambda *args: stem_calls.append(args) or StemPaths()
+    )
+
+    analyzer.full_analysis(audio, AudioConfig(cache_dir=tmp_path / "cache", enable_stems=False))
+
+    assert stem_calls == []
+
+
+def test_include_stems_true_overrides_enable_stems_false(tmp_path, monkeypatch):
+    audio = tmp_path / "a.wav"
+    sf.write(audio, np.zeros(2205), 22050)
+    stem_calls = []
+    monkeypatch.setattr(beats, "_try_madmom_beats", lambda *args: None)
+    monkeypatch.setattr(
+        analyzer, "separate_stems", lambda *args: stem_calls.append(args) or StemPaths()
+    )
+
+    analyzer.full_analysis(
+        audio,
+        AudioConfig(cache_dir=tmp_path / "cache", enable_stems=False),
+        include_stems=True,
+    )
+
+    assert len(stem_calls) == 1
+
+
+def test_full_analysis_forwards_use_madmom_to_cache_and_beats(tmp_path, monkeypatch):
+    audio = tmp_path / "a.wav"
+    sf.write(audio, np.zeros(22050), 22050)
+    madmom_calls = []
+
+    def fake_madmom(*args):
+        madmom_calls.append(args)
+        return ([0.25, 0.5, 0.75], [0.25], 3)
+
+    monkeypatch.setattr(beats, "_try_madmom_beats", fake_madmom)
+    cache_dir = tmp_path / "cache"
+
+    librosa_result = analyzer.full_analysis(
+        audio, AudioConfig(cache_dir=cache_dir, use_madmom=False, enable_stems=False)
+    )
+    assert madmom_calls == []
+    assert librosa_result.beats.rhythm_method == "librosa"
+
+    madmom_result = analyzer.full_analysis(
+        audio, AudioConfig(cache_dir=cache_dir, use_madmom=True, enable_stems=False)
+    )
+    assert len(madmom_calls) == 1
+    assert madmom_result.beats.rhythm_method == "madmom"
+
+    cached_madmom = analyzer.full_analysis(
+        audio, AudioConfig(cache_dir=cache_dir, use_madmom=True, enable_stems=False)
+    )
+    assert len(madmom_calls) == 1
+    assert cached_madmom.beats == madmom_result.beats

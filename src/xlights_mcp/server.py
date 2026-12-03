@@ -337,6 +337,7 @@ def get_song_structure(mp3_path: str) -> dict:
     Args:
         mp3_path: Path to the .mp3 file
     """
+    from xlights_mcp.audio.cache import cache_key, load_core
     from xlights_mcp.audio.structure import detect_structure
 
     path = Path(mp3_path).expanduser()
@@ -344,7 +345,15 @@ def get_song_structure(mp3_path: str) -> dict:
         return {"error": f"File not found: {path}"}
 
     try:
-        sections = detect_structure(path, sr=get_config().audio.sample_rate)
+        audio_cfg = get_config().audio
+        key = cache_key(path, audio_cfg.sample_rate, use_madmom=audio_cfg.use_madmom)
+        core = load_core(audio_cfg.cache_dir, key)
+        if core is not None:
+            sections = core.sections
+        elif audio_cfg.use_madmom:
+            sections = detect_structure(path, sr=audio_cfg.sample_rate, use_madmom=True)
+        else:
+            sections = detect_structure(path, sr=audio_cfg.sample_rate)
     except Exception as exc:
         logger.exception("Structure analysis failed for %s", path)
         return {"error": f"Structure analysis failed: {exc}"}
@@ -359,13 +368,22 @@ def get_beat_map(mp3_path: str) -> dict:
         mp3_path: Path to the .mp3 file
     """
     from xlights_mcp.audio.beats import detect_beats
+    from xlights_mcp.audio.cache import cache_key, load_core
 
     path = Path(mp3_path).expanduser()
     if not path.exists():
         return {"error": f"File not found: {path}"}
 
     try:
-        result = detect_beats(path, sr=get_config().audio.sample_rate)
+        audio_cfg = get_config().audio
+        key = cache_key(path, audio_cfg.sample_rate, use_madmom=audio_cfg.use_madmom)
+        core = load_core(audio_cfg.cache_dir, key)
+        if core is not None:
+            result = core.beats
+        elif audio_cfg.use_madmom:
+            result = detect_beats(path, sr=audio_cfg.sample_rate, use_madmom=True)
+        else:
+            result = detect_beats(path, sr=audio_cfg.sample_rate)
     except Exception as exc:
         logger.exception("Beat analysis failed for %s", path)
         return {"error": f"Beat analysis failed: {exc}"}

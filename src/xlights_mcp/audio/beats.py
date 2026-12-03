@@ -66,7 +66,7 @@ HOP_LENGTH = 512
 FRAME_LENGTH = 2048
 
 
-def detect_beats(audio_path: Path, sr: int = 22050) -> BeatMap:
+def detect_beats(audio_path: Path, sr: int = 22050, use_madmom: bool = False) -> BeatMap:
     """Detect beats, downbeats, and onsets in an audio file.
 
     Uses librosa for beat tracking and onset detection.
@@ -79,7 +79,7 @@ def detect_beats(audio_path: Path, sr: int = 22050) -> BeatMap:
     magnitude = np.abs(librosa.stft(y, n_fft=FRAME_LENGTH, hop_length=HOP_LENGTH))
     diagnostics: list[str] = []
     onset_env, chroma = _prepare_rhythm(y, sr, magnitude, diagnostics)
-    return _analyze_beats(y, sr, onset_env, chroma, audio_path, diagnostics)
+    return _analyze_beats(y, sr, onset_env, chroma, audio_path, diagnostics, use_madmom=use_madmom)
 
 
 def _validate_audio(y: np.ndarray, sr: int) -> None:
@@ -174,6 +174,7 @@ def _analyze_beats(
     chroma: np.ndarray,
     audio_path: Path,
     diagnostics: list[str] | None = None,
+    use_madmom: bool = False,
 ) -> BeatMap:
     duration = len(y) / sr
     tempo, frames = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr, hop_length=HOP_LENGTH)
@@ -202,7 +203,7 @@ def _analyze_beats(
     downbeat_times = beat_times[phase::meter]
     method = "librosa"
     warnings = list(diagnostics or [])
-    enhanced = _try_madmom_beats(audio_path, warnings)
+    enhanced = _try_madmom_beats(audio_path, warnings) if use_madmom else None
     if enhanced is not None:
         selected_beats, selected_downbeats, meter = enhanced
         beat_times = [t for t in selected_beats if 0 <= t < duration]
