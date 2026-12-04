@@ -78,7 +78,7 @@ def test_detect_beats_propagates_three_beats_per_bar(tmp_path, monkeypatch):
     )
 
     # Act
-    result = beats.detect_beats(tmp_path / "song.wav")
+    result = beats.detect_beats(tmp_path / "song.wav", use_madmom=True)
 
     # Assert
     assert result.beat_times == [0.5, 1.0, 1.5, 2.0]
@@ -86,3 +86,76 @@ def test_detect_beats_propagates_three_beats_per_bar(tmp_path, monkeypatch):
     assert result.tempo == 120.0
     assert result.beats_per_bar == 3
     assert result.rhythm_method == "madmom"
+
+
+def test_detect_beats_skips_madmom_by_default(tmp_path, monkeypatch):
+    librosa_stub = SimpleNamespace(
+        load=lambda path, sr, mono: (np.zeros(sr * 3), sr),
+        stft=lambda y, **kwargs: np.zeros((1025, 4)),
+        onset=SimpleNamespace(onset_detect=lambda **kwargs: np.array([1])),
+        beat=SimpleNamespace(beat_track=lambda **kwargs: (120.0, np.array([1, 2, 3]))),
+        frames_to_time=lambda frames, sr, hop_length: np.asarray(frames) * hop_length / sr,
+    )
+    monkeypatch.setattr(beats, "librosa", librosa_stub)
+    monkeypatch.setattr(beats, "_prepare_rhythm", lambda *args: (np.zeros(4), np.zeros((12, 4))))
+    madmom_calls = []
+
+    def track(*args):
+        madmom_calls.append(args)
+        return ([0.5, 1.0], [0.5], 4)
+
+    monkeypatch.setattr(beats, "_try_madmom_beats", track)
+
+    result = beats.detect_beats(tmp_path / "song.wav")
+
+    assert madmom_calls == []
+    assert result.rhythm_method == "librosa"
+
+
+def test_detect_beats_invokes_madmom_when_enabled(tmp_path, monkeypatch):
+    librosa_stub = SimpleNamespace(
+        load=lambda path, sr, mono: (np.zeros(sr * 3), sr),
+        stft=lambda y, **kwargs: np.zeros((1025, 4)),
+        onset=SimpleNamespace(onset_detect=lambda **kwargs: np.array([1])),
+        beat=SimpleNamespace(beat_track=lambda **kwargs: (120.0, np.array([1, 2, 3]))),
+        frames_to_time=lambda frames, sr, hop_length: np.asarray(frames) * hop_length / sr,
+    )
+    monkeypatch.setattr(beats, "librosa", librosa_stub)
+    monkeypatch.setattr(beats, "_prepare_rhythm", lambda *args: (np.zeros(4), np.zeros((12, 4))))
+    madmom_calls = []
+
+    def track(*args):
+        madmom_calls.append(args)
+        return ([0.5, 1.0], [0.5], 4)
+
+    monkeypatch.setattr(beats, "_try_madmom_beats", track)
+
+    beats.detect_beats(tmp_path / "song.wav", use_madmom=True)
+
+    assert len(madmom_calls) == 1
+
+
+def test_detect_structure_forwards_use_madmom(tmp_path, monkeypatch):
+    from xlights_mcp.audio import structure
+
+    calls = []
+
+    def analyze(*args, **kwargs):
+        calls.append(kwargs.get("use_madmom"))
+        return beats.BeatMap()
+
+    monkeypatch.setattr(structure.librosa, "load", lambda *args, **kwargs: (np.zeros(4), 22050))
+    monkeypatch.setattr(structure, "_validate_audio", lambda *args: None)
+    monkeypatch.setattr(structure.librosa, "stft", lambda *args, **kwargs: np.zeros((1025, 4)))
+    monkeypatch.setattr(
+        structure, "_prepare_rhythm", lambda *args: (np.zeros(4), np.zeros((12, 4)))
+    )
+    monkeypatch.setattr(structure, "_analyze_beats", analyze)
+    monkeypatch.setattr(
+        structure.librosa.feature, "rms", lambda *args, **kwargs: np.zeros((1, 4))
+    )
+    monkeypatch.setattr(structure, "_analyze_structure", lambda *args: [])
+
+    structure.detect_structure(tmp_path / "song.wav", use_madmom=True)
+
+    assert calls == [True]

@@ -46,13 +46,15 @@ class SongSection(BaseModel):
         return self.end_time - self.start_time
 
 
-def detect_structure(audio_path: Path, sr: int = 22050) -> list[SongSection]:
+def detect_structure(
+    audio_path: Path, sr: int = 22050, use_madmom: bool = False
+) -> list[SongSection]:
     """Detect sections without trimming or shifting the original audio timeline."""
     y, sr = librosa.load(str(audio_path), sr=sr, mono=True)
     _validate_audio(y, sr)
     magnitude = np.abs(librosa.stft(y, n_fft=FRAME_LENGTH, hop_length=HOP_LENGTH))
     onset, chroma = _prepare_rhythm(y, sr, magnitude)
-    beats = _analyze_beats(y, sr, onset, chroma, audio_path)
+    beats = _analyze_beats(y, sr, onset, chroma, audio_path, use_madmom=use_madmom)
     rms = librosa.feature.rms(y=y, frame_length=FRAME_LENGTH, hop_length=HOP_LENGTH)[0]
     return _analyze_structure(y, sr, beats, magnitude, rms, chroma)
 

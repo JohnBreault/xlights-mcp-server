@@ -30,6 +30,8 @@ class AudioConfig(BaseModel):
     demucs_model: str = "htdemucs"
     sample_rate: int = 22050
     frame_rate_ms: int = 25  # xLights standard: 25ms per frame (40fps)
+    use_madmom: bool = False
+    enable_stems: bool = True
 
 
 class ServerConfig(BaseModel):

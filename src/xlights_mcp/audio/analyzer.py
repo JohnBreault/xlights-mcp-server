@@ -88,22 +88,23 @@ class SongAnalysis(BaseModel):
 def full_analysis(
     audio_path: Path,
     audio_config: AudioConfig | None = None,
-    include_stems: bool = False,
+    include_stems: bool | None = None,
 ) -> SongAnalysis:
     """Run the complete audio analysis pipeline.
 
     Args:
         audio_path: Path to the audio file (.mp3, .wav, etc.)
         audio_config: Audio configuration settings
-        include_stems: Whether to run Demucs source separation
+        include_stems: Whether to run Demucs source separation; None uses audio_config.enable_stems
     """
     if audio_config is None:
         audio_config = AudioConfig()
 
     sr = audio_config.sample_rate
+    run_stems = audio_config.enable_stems if include_stems is None else include_stems
     logger.info(f"Starting full analysis: {audio_path}")
 
-    key = cache_key(audio_path, sr)
+    key = cache_key(audio_path, sr, use_madmom=audio_config.use_madmom)
     core = load_core(audio_config.cache_dir, key)
     if core is None:
         y, loaded_sr = librosa.load(str(audio_path), sr=sr, mono=True)
@@ -112,7 +113,9 @@ def full_analysis(
         rms = librosa.feature.rms(y=y, frame_length=FRAME_LENGTH, hop_length=HOP_LENGTH)[0]
         diagnostics: list[str] = []
         onset, chroma = _prepare_rhythm(y, loaded_sr, magnitude, diagnostics)
-        beats = _analyze_beats(y, loaded_sr, onset, chroma, audio_path, diagnostics)
+        beats = _analyze_beats(
+            y, loaded_sr, onset, chroma, audio_path, diagnostics, use_madmom=audio_config.use_madmom
+        )
         spectrum = _analyze_spectrum(y, loaded_sr, magnitude=magnitude, rms=rms)
         sections = _analyze_structure(y, loaded_sr, beats, magnitude, rms, chroma)
         core = CoreAnalysis(beats=beats, spectrum=spectrum, sections=sections)
@@ -120,15 +123,15 @@ def full_analysis(
             save_core(audio_config.cache_dir, key, core)
     beats, spectrum, sections = core.beats, core.spectrum, core.sections
 
-    # Always try stem separation (results are cached)
     stems = StemPaths()
     stem_analysis = StemAnalysis()
-    try:
-        stems = separate_stems(audio_path)
-        if stems.available:
-            stem_analysis = analyze_stems(stems, sr=sr)
-    except Exception as e:
-        logger.info(f"Stem analysis unavailable: {e}")
+    if run_stems:
+        try:
+            stems = separate_stems(audio_path)
+            if stems.available:
+                stem_analysis = analyze_stems(stems, sr=sr)
+        except Exception as e:
+            logger.info(f"Stem analysis unavailable: {e}")
 
     analysis = SongAnalysis(
         file_path=str(audio_path),
