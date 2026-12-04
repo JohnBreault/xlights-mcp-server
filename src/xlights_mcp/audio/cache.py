@@ -29,7 +29,7 @@ class CoreAnalysis(BaseModel):
 
 def _dependency_versions() -> dict[str, str | None]:
     versions = {}
-    for package in ("librosa", "numpy", "scipy", "soundfile", "madmom"):
+    for package in ("librosa", "numpy", "scipy", "soundfile", "madmom", "madmom-modern"):
         try:
             versions[package] = version(package)
         except PackageNotFoundError:

@@ -67,6 +67,31 @@ def test_cache_key_includes_sample_rate_backend_and_version(tmp_path, monkeypatc
     assert cache.cache_key(audio, 22050) != changed
 
 
+def test_cache_key_changes_when_madmom_modern_version_changes(tmp_path, monkeypatch):
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"audio")
+    installed = {"madmom-modern": None}
+    real_version = cache.version
+
+    def fake_version(package: str) -> str:
+        if package in installed:
+            value = installed[package]
+            if value is None:
+                raise cache.PackageNotFoundError(package)
+            return value
+        return real_version(package)
+
+    monkeypatch.setattr(cache, "version", fake_version)
+    before = cache.cache_key(audio, 22050, use_madmom=True)
+    installed["madmom-modern"] = "0.16.1"
+    after_install = cache.cache_key(audio, 22050, use_madmom=True)
+    installed["madmom-modern"] = "0.17.0"
+    after_upgrade = cache.cache_key(audio, 22050, use_madmom=True)
+
+    assert before != after_install
+    assert after_install != after_upgrade
+
+
 @pytest.mark.parametrize(
     "payload",
     [
