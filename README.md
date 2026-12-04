@@ -220,6 +220,23 @@ transport: stdio
 
 Replace `/path/to/xlights-mcp-server` with the actual path where you cloned the repo.
 
+### Updating after changes are merged to `main`
+
+Pull the latest code and reinstall so any new or changed dependencies are picked up:
+
+```bash
+cd /path/to/xlights-mcp-server
+git checkout main
+git pull
+uv pip install -e .
+```
+
+If you installed optional extras, reinstall with the same extras instead, for example
+`uv pip install -e ".[separation,beats,lyrics]"`.
+
+Then restart your AI tool (or reload its MCP servers) so it launches the updated server.
+Your settings in `~/.xlights-mcp/config.json` are kept across updates.
+
 ---
 
 ## Usage
