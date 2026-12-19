@@ -334,6 +334,9 @@ The `create_sequence` mode defaults to `auto`:
 - **guided** — returns a song structure and model preview without creating a sequence
 - **template** — not yet implemented; returns an error
 
+Automatic effect and color choices use stable seeds across server restarts. This
+changes previously generated choices once; existing sequence files are not modified.
+
 ### Import a community sequence
 
 ```
