@@ -21,6 +21,8 @@ class FPPConfig(BaseModel):
     host: str = "fpp.local"
     port: int = 80
     timeout: float = 10.0
+    username: str | None = None
+    password: str | None = None
 
 
 class AudioConfig(BaseModel):

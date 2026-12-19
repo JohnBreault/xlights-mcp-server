@@ -15,11 +15,15 @@ def _base_url(config: FPPConfig) -> str:
     return f"http://{config.host}:{config.port}"
 
 
+def _auth(config: FPPConfig) -> tuple[str, str] | None:
+    return (config.username, config.password or "") if config.username else None
+
+
 def _get(config: FPPConfig, path: str) -> dict:
     """Make a GET request to the FPP API."""
     url = f"{_base_url(config)}/api{path}"
     try:
-        resp = httpx.get(url, timeout=config.timeout)
+        resp = httpx.get(url, timeout=config.timeout, auth=_auth(config))
         resp.raise_for_status()
         return resp.json()
     except httpx.ConnectError:
@@ -34,7 +38,7 @@ def _post(config: FPPConfig, path: str, data: dict | None = None) -> dict:
     """Make a POST request to the FPP API."""
     url = f"{_base_url(config)}/api{path}"
     try:
-        resp = httpx.post(url, json=data, timeout=config.timeout)
+        resp = httpx.post(url, json=data, timeout=config.timeout, auth=_auth(config))
         resp.raise_for_status()
         return resp.json() if resp.content else {"success": True}
     except httpx.ConnectError:

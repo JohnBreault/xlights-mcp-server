@@ -8,6 +8,7 @@ from pathlib import Path
 import httpx
 
 from xlights_mcp.config import FPPConfig
+from xlights_mcp.fpp.client import _auth
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ def upload_sequence(
                 content=f.read(),
                 headers={"Content-Type": "application/octet-stream"},
                 timeout=60.0,
+                auth=_auth(config),
             )
             resp.raise_for_status()
             results["fseq"] = {"uploaded": True, "name": fseq_path.name}
@@ -55,6 +57,7 @@ def upload_sequence(
                     content=f.read(),
                     headers={"Content-Type": "application/octet-stream"},
                     timeout=60.0,
+                    auth=_auth(config),
                 )
                 resp.raise_for_status()
                 results["audio"] = {"uploaded": True, "name": audio_path.name}
