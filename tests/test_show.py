@@ -32,6 +32,23 @@ class TestModelPixelCount:
         )
         assert model_pixel_count(m) == 332
 
+    @pytest.mark.parametrize("parse", [ET.fromstring, etree.fromstring])
+    @pytest.mark.parametrize(
+        ("attributes", "expected"),
+        [
+            ('NumArches="1" NodesPerArch="30"', 30),
+            ('NumArches="3" NodesPerArch="30"', 90),
+            ('NumArches="bad" NodesPerArch="30"', 0),
+            ('TopNodes="36" SideNodes="24" BottomNodes="36"', 120),
+            ('TopNodes="36" SideNodes="24" BottomNodes="84"', 168),
+            ('TopNodes="bad" SideNodes="24" BottomNodes="36"', 84),
+        ],
+    )
+    def test_xlights_2026_special_layouts(self, parse, attributes, expected):
+        display_as = "Arches" if "NumArches" in attributes else "Window Frame"
+        m = parse(f'<model DisplayAs="{display_as}" {attributes}/>')
+        assert model_pixel_count(m) == expected
+
     def test_lxml_element(self):
         m = etree.fromstring('<model name="Arch" NumStrings="4" NodesPerString="50"/>')
         assert model_pixel_count(m) == 200
