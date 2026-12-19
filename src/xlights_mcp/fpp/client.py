@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from urllib.parse import quote
 
 import httpx
 
@@ -69,7 +70,11 @@ def list_playlists(config: FPPConfig) -> dict:
 def start_playlist(config: FPPConfig, name: str, repeat: bool = False) -> dict:
     """Start a playlist on FPP."""
     repeat_val = "1" if repeat else "0"
-    return _get(config, f"/playlist/{name}/start/{repeat_val}")
+    encoded_name = quote(name, safe="")
+    if name in {".", ".."}:
+        # quote leaves dots unescaped, so protect them from URL path normalization.
+        encoded_name = "%2E" * len(name)
+    return _get(config, f"/playlist/{encoded_name}/start/{repeat_val}")
 
 
 def stop_playback(config: FPPConfig) -> dict:
