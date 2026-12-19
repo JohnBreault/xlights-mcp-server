@@ -135,6 +135,11 @@ It looks for directories containing `xlights_rgbeffects.xml` (the file xLights c
 }
 ```
 
+If FPP's UI password is enabled, add `"username": "admin"` (FPP's default user)
+and `"password": "your-password"` to the `fpp` object. Credentials are stored as
+plain text in `config.json` and sent over HTTP, so protect the file and network.
+Leave `username` unset when authentication is not needed.
+
 ### Step 4: Connect to your AI tool
 
 The server uses **stdio transport** — your AI tool launches it as a subprocess.

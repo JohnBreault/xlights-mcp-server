@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,8 @@ class FPPConfig(BaseModel):
     host: str = "fpp.local"
     port: int = 80
     timeout: float = 10.0
+    username: str | None = None
+    password: str | None = None
 
 
 class AudioConfig(BaseModel):
@@ -115,6 +118,12 @@ def load_config() -> ServerConfig:
 
 def save_config(config: ServerConfig) -> None:
     """Persist configuration to disk."""
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    with open(CONFIG_FILE, "w") as f:
+    CONFIG_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if os.name == "posix":
+        CONFIG_DIR.chmod(0o700)
+    fd = os.open(CONFIG_FILE, os.O_WRONLY | os.O_CREAT, 0o600)
+    with os.fdopen(fd, "w") as f:
+        if os.name == "posix":
+            os.fchmod(f.fileno(), 0o600)
+        f.truncate(0)
         json.dump(config.model_dump(mode="json"), f, indent=2, default=str)
