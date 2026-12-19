@@ -73,13 +73,17 @@ def model_pixel_count(m) -> int:
             return count
 
     if m.get("DisplayAs") == "Arches":
-        return _int(m.get("NumArches")) * _int(m.get("NodesPerArch"))
+        count = _int(m.get("NumArches")) * _int(m.get("NodesPerArch"))
+        if count > 0:
+            return count
     if m.get("DisplayAs") == "Window Frame":
-        return (
+        count = (
             _int(m.get("TopNodes"))
             + _int(m.get("BottomNodes"))
             + 2 * _int(m.get("SideNodes"))
         )
+        if count > 0:
+            return count
 
     for a, b in (
         (None, "PixelCount"),
