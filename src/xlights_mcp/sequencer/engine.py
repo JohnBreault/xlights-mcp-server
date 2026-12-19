@@ -361,7 +361,7 @@ def _detect_model_groups(
                 grouped_names.update(m.name for m in members)
                 # Derive category from majority of member model categories
                 cats = [m.model_category for m in members]
-                group_categories[mg.name] = max(cats, key=cats.count)
+                group_categories[mg.name] = max(dict.fromkeys(cats), key=cats.count)
 
         if groups:
             ungrouped = [m for m in models if m.name not in grouped_names]
