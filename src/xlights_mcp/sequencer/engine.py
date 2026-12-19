@@ -387,7 +387,7 @@ def _detect_model_groups(
             groups[group_key] = members
             grouped_names.update(m.name for m in members)
             cats = [m.model_category for m in members]
-            group_categories[group_key] = max(cats, key=cats.count)
+            group_categories[group_key] = max(dict.fromkeys(cats), key=cats.count)
 
     ungrouped = [m for m in models if m.name not in grouped_names]
     logger.info(f"Auto-detected {len(groups)} model groups by common prefix")
