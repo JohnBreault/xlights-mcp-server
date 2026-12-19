@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import random
+import zlib
 from pathlib import Path
 
 from xlights_mcp.audio.analyzer import SongAnalysis, StemAnalysis, full_analysis
@@ -33,6 +34,11 @@ from xlights_mcp.xlights.xsq_writer import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _seed(value: str) -> int:
+    return zlib.crc32(value.encode("utf-8"))
+
 
 # ---------------------------------------------------------------------------
 # Professional effect settings — extracted from real human-made sequences
@@ -355,7 +361,7 @@ def _detect_model_groups(
                 grouped_names.update(m.name for m in members)
                 # Derive category from majority of member model categories
                 cats = [m.model_category for m in members]
-                group_categories[mg.name] = max(set(cats), key=cats.count)
+                group_categories[mg.name] = max(dict.fromkeys(cats), key=cats.count)
 
         if groups:
             ungrouped = [m for m in models if m.name not in grouped_names]
@@ -381,7 +387,7 @@ def _detect_model_groups(
             groups[group_key] = members
             grouped_names.update(m.name for m in members)
             cats = [m.model_category for m in members]
-            group_categories[group_key] = max(set(cats), key=cats.count)
+            group_categories[group_key] = max(dict.fromkeys(cats), key=cats.count)
 
     ungrouped = [m for m in models if m.name not in grouped_names]
     logger.info(f"Auto-detected {len(groups)} model groups by common prefix")
@@ -483,8 +489,6 @@ def _generate_auto(
 
     Grouped models (canes, arches, etc.) get identical effects for synchronization.
     """
-    rng = random.Random(hash(mp3_path.stem))  # deterministic per song
-
     # Build palette pool
     theme_palettes = get_theme_palettes(theme)
     palette_pool = list(theme_palettes.values())
@@ -528,14 +532,14 @@ def _generate_auto(
 
     # Helper to generate effects for a model category and apply to a list of model names
     def generate_for_models(model_names: list[str], cat: str, group_seed: str):
-        group_rng = random.Random(hash(group_seed + mp3_path.stem))
+        group_rng = random.Random(_seed(group_seed + mp3_path.stem))
         stem_data: StemAnalysis = analysis.stem_analysis
 
         for sec_idx, section in enumerate(analysis.sections):
             is_high = section.energy_level >= HIGH_ENERGY_THRESHOLD
             is_low = section.energy_level < LOW_ENERGY_THRESHOLD
 
-            pal_idx = (sec_idx // 2 + hash(group_seed)) % len(palette_pool)
+            pal_idx = (sec_idx // 2 + _seed(group_seed)) % len(palette_pool)
             palette = palette_pool[pal_idx]
 
             downbeats_in_section = section_downbeats.get(sec_idx, [])
@@ -795,7 +799,7 @@ def _generate_auto(
                     assigned_track_name = assigned_track.track_name
                     logger.info(f"No assignment for '{model_name}', defaulting to '{assigned_track_name}'")
 
-                singing_rng = random.Random(hash(model_name + mp3_path.stem))
+                singing_rng = random.Random(_seed(model_name + mp3_path.stem))
 
                 # Layer 0: Section-aware background that illuminates the whole model
                 for sec_idx, section in enumerate(analysis.sections):
