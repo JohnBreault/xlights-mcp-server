@@ -26,7 +26,10 @@ def _get(config: FPPConfig, path: str) -> dict:
     try:
         resp = httpx.get(url, timeout=config.timeout, auth=_auth(config))
         resp.raise_for_status()
-        return resp.json()
+        try:
+            return resp.json()
+        except ValueError:
+            return {"success": True, "response": resp.text}
     except httpx.ConnectError:
         return {"error": f"Cannot connect to FPP at {config.host}:{config.port}. Is it on the network?"}
     except httpx.TimeoutException:
