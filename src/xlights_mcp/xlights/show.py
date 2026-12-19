@@ -167,7 +167,7 @@ def load_show_models(show_path: Path) -> list[LightModel]:
                     if face_name:
                         face_definitions.append(face_name)
                     continue
-                if child.tag in ("subModel", "strandNames", "nodeNames"):
+                if child.tag in ("strandNames", "nodeNames"):
                     continue
                 child_name = child.get("name", "")
                 if child_name:
