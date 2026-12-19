@@ -78,6 +78,39 @@ class TestModelPixelCount:
         assert load_show_models(tmp_path)[0].pixel_count == 100
 
 
+class TestLoadShowModels:
+    def test_submodels_are_listed_under_their_parents(self, tmp_path, monkeypatch):
+        from xlights_mcp import server
+        from xlights_mcp.config import ServerConfig
+
+        (tmp_path / "xlights_rgbeffects.xml").write_text(
+            '<xrgb><models>'
+            '<model name="Snowflake">'
+            '<subModel name="Arm 1"/><subModel name="Ring 1"/><subModel/>'
+            '<strandNames name="strands"/><nodeNames name="nodes"/>'
+            '<faceInfo Name="Singing"/><ControllerConnection/>'
+            '</model>'
+            '<model name="Window"><subModel name="Frame"/></model>'
+            '<model name="Empty"/>'
+            '</models></xrgb>'
+        )
+        monkeypatch.setattr(
+            server, "_config", ServerConfig(show_folders={"show": str(tmp_path)}, active_show="show")
+        )
+
+        result = server.list_models()
+        assert result["model_count"] == 3
+        assert [model["submodels"] for model in result["models"]] == [
+            [
+                {"name": "Arm 1", "parent": "Snowflake"},
+                {"name": "Ring 1", "parent": "Snowflake"},
+            ],
+            [{"name": "Frame", "parent": "Window"}],
+            [],
+        ]
+        assert result["models"][0]["face_definitions"] == ["Singing"]
+
+
 class TestLoadModelGroups:
     def test_groups_in_modelgroups_section(self, tmp_path):
         (tmp_path / "xlights_rgbeffects.xml").write_text(
