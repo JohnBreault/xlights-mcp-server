@@ -44,7 +44,11 @@ def next_remapped_path(base_name: str, show_folder: Path) -> Path:
         m = pattern.match(f.name)
         if m:
             max_n = max(max_n, int(m.group(1)))
-    return show_folder / f"{base_name} (remapped {max_n + 1}).xsq"
+    candidate = show_folder / f"{base_name} (remapped {max_n + 1}).xsq"
+    while candidate.exists():
+        max_n += 1
+        candidate = show_folder / f"{base_name} (remapped {max_n + 1}).xsq"
+    return candidate
 
 
 # ---------------------------------------------------------------------------
