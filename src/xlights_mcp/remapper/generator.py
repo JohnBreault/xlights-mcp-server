@@ -9,6 +9,7 @@ Implements:
 from __future__ import annotations
 
 import copy
+import glob
 import logging
 import re
 from pathlib import Path
@@ -25,6 +26,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 _REMAPPED_RE = re.compile(r"^(.+?) \(remapped (\d+)\)\.xsq$")
+_UNSAFE_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
 def next_remapped_path(base_name: str, show_folder: Path) -> Path:
@@ -33,11 +35,12 @@ def next_remapped_path(base_name: str, show_folder: Path) -> Path:
     Scans the show folder for existing remapped files and returns the
     next incremented filename.
     """
+    base_name = _UNSAFE_FILENAME_CHARS.sub("_", base_name).strip(" .") or "Sequence"
     pattern = re.compile(
         rf"^{re.escape(base_name)} \(remapped (\d+)\)\.xsq$"
     )
     max_n = 0
-    for f in show_folder.glob(f"{base_name} (remapped *)*.xsq"):
+    for f in show_folder.glob(f"{glob.escape(base_name)} (remapped *)*.xsq"):
         m = pattern.match(f.name)
         if m:
             max_n = max(max_n, int(m.group(1)))
