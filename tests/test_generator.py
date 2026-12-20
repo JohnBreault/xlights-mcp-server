@@ -49,6 +49,37 @@ class TestNextRemappedPath:
         result = next_remapped_path("TestSong", tmp_path)
         assert result.name == "TestSong (remapped 1).xsq"
 
+    @pytest.mark.parametrize(
+        ("title", "safe_title"),
+        [
+            ("Song [Live]", "Song [Live]"),
+            ("Star Wars: Live", "Star Wars_ Live"),
+            ("AC/DC", "AC_DC"),
+            ('What? * " < > | \\', "What_ _ _ _ _ _ _"),
+            ("Control\x00\x1f", "Control__"),
+            ("  Song. ", "Song"),
+            (" . ", "Sequence"),
+        ],
+    )
+    def test_safe_titles_increment(self, tmp_path, title, safe_title):
+        first = next_remapped_path(title, tmp_path)
+        assert first == tmp_path / f"{safe_title} (remapped 1).xsq"
+        first.write_bytes(b"first")
+
+        second = next_remapped_path(title, tmp_path)
+        assert second == tmp_path / f"{safe_title} (remapped 2).xsq"
+        second.write_bytes(b"second")
+        assert first.read_bytes() == b"first"
+
+    def test_sanitized_titles_share_numbering(self, tmp_path):
+        (tmp_path / "AC_DC (remapped 3).xsq").touch()
+        assert next_remapped_path("AC/DC", tmp_path).name == "AC_DC (remapped 4).xsq"
+
+    def test_brackets_match_literal_title_only(self, tmp_path):
+        (tmp_path / "Song L (remapped 9).xsq").touch()
+        (tmp_path / "Song [Live] (remapped 2).xsq").touch()
+        assert next_remapped_path("Song [Live]", tmp_path).name == "Song [Live] (remapped 3).xsq"
+
 
 # ---------------------------------------------------------------------------
 # _clone_and_remap_tree  (T011)
@@ -208,6 +239,29 @@ class TestGenerateRemappedSequence:
             root, report, tmp_path, base_name="Song"
         )
         assert path2.name == "Song (remapped 2).xsq"
+
+    @pytest.mark.parametrize(
+        ("song_title", "safe_title"),
+        [("Song [Live]", "Song [Live]"), ("AC/DC", "AC_DC"), ("Star Wars: Live", "Star Wars_ Live")],
+    )
+    def test_song_title_produces_safe_incremented_files(self, tmp_path, song_title, safe_title):
+        _, root = parse_xsq(FIXTURES / "minimal_sequence.xsq")
+        root.find("head/song").text = song_title
+        report = MappingReport(
+            mappings=[],
+            total_imported_models=0,
+            total_user_models=0,
+            total_matched=0,
+            match_rule_distribution={},
+        )
+
+        first, _, _ = generate_remapped_sequence(root, report, tmp_path)
+        second, _, _ = generate_remapped_sequence(root, report, tmp_path)
+
+        assert first == tmp_path / f"{safe_title} (remapped 1).xsq"
+        assert second == tmp_path / f"{safe_title} (remapped 2).xsq"
+        assert etree.parse(str(first)).findtext("head/song") == song_title
+        assert etree.parse(str(second)).findtext("head/song") == song_title
 
     @pytest.mark.parametrize("song_title", ["", "Sequence", "Untitled"])
     def test_falls_back_to_import_filename(self, tmp_path, song_title):
