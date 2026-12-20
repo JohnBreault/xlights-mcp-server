@@ -75,6 +75,21 @@ class TestNextRemappedPath:
         (tmp_path / "AC_DC (remapped 3).xsq").touch()
         assert next_remapped_path("AC/DC", tmp_path).name == "AC_DC (remapped 4).xsq"
 
+    def test_skips_case_insensitive_collisions(self, tmp_path, monkeypatch):
+        (tmp_path / "AC_DC (remapped 3).xsq").touch()
+        (tmp_path / "ac_dc (remapped 4).xsq").touch()
+        (tmp_path / "ac_dc (remapped 5).xsq").touch()
+        original_exists = Path.exists
+
+        def case_insensitive_exists(path):
+            return original_exists(path) or (
+                path.parent == tmp_path
+                and any(entry.name.casefold() == path.name.casefold() for entry in tmp_path.iterdir())
+            )
+
+        monkeypatch.setattr(Path, "exists", case_insensitive_exists)
+        assert next_remapped_path("AC/DC", tmp_path).name == "AC_DC (remapped 6).xsq"
+
     def test_brackets_match_literal_title_only(self, tmp_path):
         (tmp_path / "Song L (remapped 9).xsq").touch()
         (tmp_path / "Song [Live] (remapped 2).xsq").touch()
